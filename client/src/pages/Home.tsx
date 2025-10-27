@@ -8,7 +8,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { StatusOverview } from "@/components/StatusOverview";
 import { GooglePreview } from "@/components/GooglePreview";
 import { SocialPreviews } from "@/components/SocialPreviews";
 import { MetaTagSection } from "@/components/MetaTagSection";
@@ -37,7 +36,7 @@ export default function Home() {
       setResult(data);
       toast({
         title: "Analysis Complete",
-        description: `Found ${data.stats.total} meta tags with ${data.stats.errors} errors and ${data.stats.warnings} warnings.`,
+        description: `SEO analysis finished with a score of ${data.score.overall}/100.`,
       });
     },
     onError: (error: Error) => {
@@ -119,8 +118,6 @@ export default function Home() {
         {result && (
           <div className="space-y-8 animate-in fade-in duration-300">
             <SeoScore score={result.score} />
-
-            <StatusOverview stats={result.stats} />
 
             <div className="space-y-6">
               <h2 className="text-2xl font-bold">Preview</h2>
