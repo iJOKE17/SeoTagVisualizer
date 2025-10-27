@@ -13,6 +13,7 @@ import { GooglePreview } from "@/components/GooglePreview";
 import { SocialPreviews } from "@/components/SocialPreviews";
 import { MetaTagSection } from "@/components/MetaTagSection";
 import { SeoScore } from "@/components/SeoScore";
+import { StructuredDataSection } from "@/components/StructuredDataSection";
 import { analyzeUrlSchema, type AnalyzeUrlRequest, type SeoAnalysisResult } from "@shared/schema";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -159,6 +160,8 @@ export default function Home() {
                 />
               </div>
             </div>
+
+            <StructuredDataSection structuredData={result.structuredData} />
           </div>
         )}
 

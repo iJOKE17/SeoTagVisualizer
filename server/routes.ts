@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { load } from "cheerio";
-import { analyzeUrlSchema, type SeoAnalysisResult, type MetaTag, type SeoScore, type ScoreBreakdown } from "@shared/schema";
+import { analyzeUrlSchema, type SeoAnalysisResult, type MetaTag, type SeoScore, type ScoreBreakdown, type StructuredData } from "@shared/schema";
 
 async function fetchWebsiteHtml(url: string): Promise<string> {
   const response = await fetch(url, {
@@ -93,6 +93,145 @@ function validateMetaTag(
     status: "valid",
     message: "Tag found",
   };
+}
+
+function extractStructuredData(html: string): StructuredData[] {
+  const $ = load(html);
+  const structuredDataList: StructuredData[] = [];
+
+  $('script[type="application/ld+json"]').each((_, element) => {
+    try {
+      let content = $(element).html();
+      if (!content) return;
+
+      content = content
+        .replace(/\/\/<!\[CDATA\[/g, '')
+        .replace(/\/\/\]\]>/g, '')
+        .replace(/<!\[CDATA\[/g, '')
+        .replace(/\]\]>/g, '')
+        .trim();
+
+      const entities: Record<string, string> = {
+        '&lt;': '<',
+        '&gt;': '>',
+        '&amp;': '&',
+        '&quot;': '"',
+        '&#39;': "'",
+      };
+      for (const [entity, char] of Object.entries(entities)) {
+        content = content.replace(new RegExp(entity, 'g'), char);
+      }
+
+      const data = JSON.parse(content);
+      
+      const rootContext = data["@context"];
+      
+      const processSchema = (schemaData: any, inheritedContext?: any): void => {
+        if (!schemaData || typeof schemaData !== 'object') return;
+
+        const rawType = schemaData["@type"];
+        const rawTypes: string[] = Array.isArray(rawType) ? rawType : [rawType || "Unknown"];
+        
+        const normalizeType = (type: string): string => {
+          if (type.startsWith('schema:')) {
+            return type.substring(7);
+          }
+          if (type.startsWith('http://schema.org/') || type.startsWith('https://schema.org/')) {
+            const parts = type.split('/');
+            return parts[parts.length - 1];
+          }
+          return type;
+        };
+        
+        const types = rawTypes.map(normalizeType);
+        const displayType = rawTypes.join(", ");
+        const issues: string[] = [];
+        
+        const requiredFields: Record<string, string[][]> = {
+          "Article": [["headline"], ["author", "creator"], ["datePublished"]],
+          "BlogPosting": [["headline"], ["author", "creator"], ["datePublished"]],
+          "NewsArticle": [["headline"], ["author", "creator"], ["datePublished"]],
+          "Product": [["name"], ["image"], ["description"]],
+          "Organization": [["name"]],
+          "Person": [["name"]],
+          "WebPage": [["name"]],
+          "WebSite": [["name"]],
+          "BreadcrumbList": [["itemListElement"]],
+          "Event": [["name"], ["startDate"], ["location"]],
+          "Recipe": [["name"], ["recipeIngredient"], ["recipeInstructions"]],
+          "VideoObject": [["name"], ["description"], ["thumbnailUrl"], ["uploadDate"]],
+        };
+
+        const allRequiredFields: string[][] = [];
+        for (const type of types) {
+          const typeRequired = requiredFields[type];
+          if (typeRequired) {
+            for (const fieldOptions of typeRequired) {
+              const exists = allRequiredFields.some(
+                existing => JSON.stringify(existing.sort()) === JSON.stringify(fieldOptions.sort())
+              );
+              if (!exists) {
+                allRequiredFields.push(fieldOptions);
+              }
+            }
+          }
+        }
+        
+        for (const fieldOptions of allRequiredFields) {
+          const hasAny = fieldOptions.some(field => schemaData[field] !== undefined);
+          if (!hasAny) {
+            if (fieldOptions.length === 1) {
+              issues.push(`Missing required field: ${fieldOptions[0]}`);
+            } else {
+              issues.push(`Missing one of required fields: ${fieldOptions.join(' or ')}`);
+            }
+          }
+        }
+
+        const context = schemaData["@context"] || inheritedContext;
+        
+        const checkContext = (ctx: any): boolean => {
+          if (!ctx) return false;
+          if (typeof ctx === 'string') return ctx.includes('schema.org');
+          if (Array.isArray(ctx)) return ctx.some(c => checkContext(c));
+          if (typeof ctx === 'object') {
+            if (ctx['@vocab'] && typeof ctx['@vocab'] === 'string' && ctx['@vocab'].includes('schema.org')) {
+              return true;
+            }
+            return Object.values(ctx).some(v => 
+              typeof v === 'string' && v.includes('schema.org')
+            );
+          }
+          return false;
+        };
+        
+        const hasValidContext = checkContext(context);
+        
+        if (!hasValidContext) {
+          issues.push("Missing or invalid @context (should reference schema.org)");
+        }
+
+        structuredDataList.push({
+          type: displayType,
+          isValid: issues.length === 0,
+          issues,
+          data: schemaData,
+        });
+      };
+
+      if (Array.isArray(data)) {
+        data.forEach(item => processSchema(item));
+      } else if (data["@graph"] && Array.isArray(data["@graph"])) {
+        data["@graph"].forEach(item => processSchema(item, rootContext));
+      } else {
+        processSchema(data);
+      }
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Invalid JSON syntax';
+    }
+  });
+
+  return structuredDataList;
 }
 
 function calculateSeoScore(
@@ -333,6 +472,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       const score = calculateSeoScore(basicTags, openGraphTags, twitterTags);
+      const structuredData = extractStructuredData(html);
 
       const result: SeoAnalysisResult = {
         url,
@@ -341,6 +481,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         twitter: twitterTags,
         stats,
         score,
+        structuredData,
       };
 
       res.json(result);

@@ -40,6 +40,15 @@ export const seoScoreSchema = z.object({
 
 export type SeoScore = z.infer<typeof seoScoreSchema>;
 
+export const structuredDataSchema = z.object({
+  type: z.string(),
+  isValid: z.boolean(),
+  issues: z.array(z.string()),
+  data: z.record(z.any()),
+});
+
+export type StructuredData = z.infer<typeof structuredDataSchema>;
+
 export const seoAnalysisResultSchema = z.object({
   url: z.string(),
   basic: z.object({
@@ -69,6 +78,7 @@ export const seoAnalysisResultSchema = z.object({
     errors: z.number(),
   }),
   score: seoScoreSchema,
+  structuredData: z.array(structuredDataSchema),
 });
 
 export type SeoAnalysisResult = z.infer<typeof seoAnalysisResultSchema>;
