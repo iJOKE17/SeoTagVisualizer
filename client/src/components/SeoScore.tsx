@@ -1,5 +1,4 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, AlertCircle, AlertTriangle, TrendingUp } from "lucide-react";
 import type { SeoScore } from "@shared/schema";
@@ -60,10 +59,9 @@ export function SeoScore({ score }: SeoScoreProps) {
                     {category.score}/{category.maxScore}
                   </span>
                 </div>
-                <div className="relative">
-                  <Progress value={percentage} className="h-2" />
+                <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
                   <div 
-                    className={`absolute inset-0 h-2 rounded-full ${getProgressColor(percentage)}`}
+                    className={`h-full rounded-full transition-all ${getProgressColor(percentage)}`}
                     style={{ width: `${percentage}%` }}
                   />
                 </div>
