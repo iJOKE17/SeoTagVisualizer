@@ -39,15 +39,15 @@ export function StatusOverview({ stats }: StatusOverviewProps) {
   ];
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       {items.map((item) => (
-        <Card key={item.label} className="p-6">
-          <div className="flex flex-col items-center text-center gap-2">
-            <item.icon className={`w-8 h-8 ${item.color}`} data-testid={`icon-${item.label.toLowerCase().replace(" ", "-")}`} />
-            <div className="text-3xl font-bold" data-testid={`stat-${item.label.toLowerCase().replace(" ", "-")}`}>
+        <Card key={item.label} className="p-4">
+          <div className="flex flex-col items-center text-center gap-1.5">
+            <item.icon className={`w-5 h-5 ${item.color}`} data-testid={`icon-${item.label.toLowerCase().replace(" ", "-")}`} />
+            <div className="text-2xl font-bold" data-testid={`stat-${item.label.toLowerCase().replace(" ", "-")}`}>
               {item.value}
             </div>
-            <div className="text-sm text-muted-foreground">{item.label}</div>
+            <div className="text-xs text-muted-foreground">{item.label}</div>
           </div>
         </Card>
       ))}

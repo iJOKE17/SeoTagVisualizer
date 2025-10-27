@@ -118,9 +118,9 @@ export default function Home() {
 
         {result && (
           <div className="space-y-8 animate-in fade-in duration-300">
-            <StatusOverview stats={result.stats} />
-
             <SeoScore score={result.score} />
+
+            <StatusOverview stats={result.stats} />
 
             <div className="space-y-6">
               <h2 className="text-2xl font-bold">Preview</h2>
