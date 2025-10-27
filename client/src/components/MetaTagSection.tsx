@@ -16,7 +16,7 @@ export function MetaTagSection({ title, tags, defaultOpen = false }: MetaTagSect
 
   return (
     <Card data-testid={`section-${title.toLowerCase().replace(/\s+/g, "-")}`}>
-      <CardHeader className="space-y-0 pb-0">
+      <CardHeader className="space-y-0 p-0">
         <Button
           variant="ghost"
           className="w-full justify-between p-6 h-auto hover-elevate"
