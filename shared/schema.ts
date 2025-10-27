@@ -23,6 +23,23 @@ export const metaTagSchema = z.object({
 
 export type MetaTag = z.infer<typeof metaTagSchema>;
 
+export const scoreBreakdownSchema = z.object({
+  category: z.string(),
+  score: z.number(),
+  maxScore: z.number(),
+  issues: z.array(z.string()),
+});
+
+export type ScoreBreakdown = z.infer<typeof scoreBreakdownSchema>;
+
+export const seoScoreSchema = z.object({
+  overall: z.number(),
+  breakdown: z.array(scoreBreakdownSchema),
+  recommendations: z.array(z.string()),
+});
+
+export type SeoScore = z.infer<typeof seoScoreSchema>;
+
 export const seoAnalysisResultSchema = z.object({
   url: z.string(),
   basic: z.object({
@@ -51,6 +68,7 @@ export const seoAnalysisResultSchema = z.object({
     warnings: z.number(),
     errors: z.number(),
   }),
+  score: seoScoreSchema,
 });
 
 export type SeoAnalysisResult = z.infer<typeof seoAnalysisResultSchema>;

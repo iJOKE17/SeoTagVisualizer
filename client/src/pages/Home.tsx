@@ -12,6 +12,7 @@ import { StatusOverview } from "@/components/StatusOverview";
 import { GooglePreview } from "@/components/GooglePreview";
 import { SocialPreviews } from "@/components/SocialPreviews";
 import { MetaTagSection } from "@/components/MetaTagSection";
+import { SeoScore } from "@/components/SeoScore";
 import { analyzeUrlSchema, type AnalyzeUrlRequest, type SeoAnalysisResult } from "@shared/schema";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -117,6 +118,8 @@ export default function Home() {
         {result && (
           <div className="space-y-8 animate-in fade-in duration-300">
             <StatusOverview stats={result.stats} />
+
+            <SeoScore score={result.score} />
 
             <div className="space-y-6">
               <h2 className="text-2xl font-bold">Preview</h2>

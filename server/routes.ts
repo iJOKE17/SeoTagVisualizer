@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { load } from "cheerio";
-import { analyzeUrlSchema, type SeoAnalysisResult, type MetaTag } from "@shared/schema";
+import { analyzeUrlSchema, type SeoAnalysisResult, type MetaTag, type SeoScore, type ScoreBreakdown } from "@shared/schema";
 
 async function fetchWebsiteHtml(url: string): Promise<string> {
   const response = await fetch(url, {
@@ -95,6 +95,173 @@ function validateMetaTag(
   };
 }
 
+function calculateSeoScore(
+  basicTags: SeoAnalysisResult["basic"],
+  openGraphTags: SeoAnalysisResult["openGraph"],
+  twitterTags: SeoAnalysisResult["twitter"]
+): SeoScore {
+  const breakdown: ScoreBreakdown[] = [];
+  const recommendations: string[] = [];
+
+  let basicScore = 0;
+  const basicMax = 40;
+  const basicIssues: string[] = [];
+
+  if (basicTags.title.status === "valid") {
+    basicScore += 15;
+  } else if (basicTags.title.status === "warning") {
+    basicScore += 10;
+    basicIssues.push(`Title ${basicTags.title.message.toLowerCase()}`);
+    recommendations.push(`Optimize your title to be between 50-60 characters for better search visibility`);
+  } else {
+    basicIssues.push("Title tag is missing or empty");
+    recommendations.push("Add a descriptive title tag between 50-60 characters");
+  }
+
+  if (basicTags.description.status === "valid") {
+    basicScore += 15;
+  } else if (basicTags.description.status === "warning") {
+    basicScore += 10;
+    basicIssues.push(`Description ${basicTags.description.message.toLowerCase()}`);
+    recommendations.push("Optimize your meta description to be between 150-160 characters");
+  } else {
+    basicIssues.push("Description tag is missing or empty");
+    recommendations.push("Add a compelling meta description between 150-160 characters");
+  }
+
+  if (basicTags.canonical.content) {
+    basicScore += 5;
+  } else {
+    basicIssues.push("Canonical URL is missing");
+    recommendations.push("Add a canonical URL to prevent duplicate content issues");
+  }
+
+  if (basicTags.viewport.content) {
+    basicScore += 3;
+  } else {
+    basicIssues.push("Viewport meta tag is missing");
+    recommendations.push("Add a viewport meta tag for mobile responsiveness");
+  }
+
+  if (basicTags.robots.content) {
+    basicScore += 2;
+  }
+
+  breakdown.push({
+    category: "Basic SEO",
+    score: basicScore,
+    maxScore: basicMax,
+    issues: basicIssues,
+  });
+
+  let ogScore = 0;
+  const ogMax = 30;
+  const ogIssues: string[] = [];
+
+  if (openGraphTags["og:title"].status === "valid") {
+    ogScore += 8;
+  } else if (openGraphTags["og:title"].content) {
+    ogScore += 5;
+    ogIssues.push(`og:title ${openGraphTags["og:title"].message.toLowerCase()}`);
+  } else {
+    ogIssues.push("og:title is missing");
+    recommendations.push("Add Open Graph title tag for better social media sharing");
+  }
+
+  if (openGraphTags["og:description"].status === "valid") {
+    ogScore += 8;
+  } else if (openGraphTags["og:description"].content) {
+    ogScore += 5;
+    ogIssues.push(`og:description ${openGraphTags["og:description"].message.toLowerCase()}`);
+  } else {
+    ogIssues.push("og:description is missing");
+    recommendations.push("Add Open Graph description for social media previews");
+  }
+
+  if (openGraphTags["og:image"].content) {
+    ogScore += 8;
+  } else {
+    ogIssues.push("og:image is missing");
+    recommendations.push("Add an Open Graph image (recommended 1200x630px) for social sharing");
+  }
+
+  if (openGraphTags["og:type"].content) {
+    ogScore += 3;
+  } else {
+    ogIssues.push("og:type is missing");
+  }
+
+  if (openGraphTags["og:url"].content) {
+    ogScore += 3;
+  } else {
+    ogIssues.push("og:url is missing");
+  }
+
+  breakdown.push({
+    category: "Open Graph",
+    score: ogScore,
+    maxScore: ogMax,
+    issues: ogIssues,
+  });
+
+  let twitterScore = 0;
+  const twitterMax = 30;
+  const twitterIssues: string[] = [];
+
+  if (twitterTags["twitter:card"].content) {
+    twitterScore += 8;
+  } else {
+    twitterIssues.push("twitter:card is missing");
+    recommendations.push('Add Twitter Card tag (e.g., "summary_large_image")');
+  }
+
+  if (twitterTags["twitter:title"].status === "valid") {
+    twitterScore += 8;
+  } else if (twitterTags["twitter:title"].content) {
+    twitterScore += 5;
+    twitterIssues.push(`twitter:title ${twitterTags["twitter:title"].message.toLowerCase()}`);
+  } else {
+    twitterIssues.push("twitter:title is missing");
+  }
+
+  if (twitterTags["twitter:description"].status === "valid") {
+    twitterScore += 7;
+  } else if (twitterTags["twitter:description"].content) {
+    twitterScore += 4;
+    twitterIssues.push(`twitter:description ${twitterTags["twitter:description"].message.toLowerCase()}`);
+  } else {
+    twitterIssues.push("twitter:description is missing");
+  }
+
+  if (twitterTags["twitter:image"].content) {
+    twitterScore += 7;
+  } else {
+    twitterIssues.push("twitter:image is missing");
+    recommendations.push("Add a Twitter image (recommended 1200x600px)");
+  }
+
+  breakdown.push({
+    category: "Twitter Cards",
+    score: twitterScore,
+    maxScore: twitterMax,
+    issues: twitterIssues,
+  });
+
+  const totalScore = basicScore + ogScore + twitterScore;
+  const totalMax = basicMax + ogMax + twitterMax;
+  const overall = Math.round((totalScore / totalMax) * 100);
+
+  if (recommendations.length === 0) {
+    recommendations.push("Excellent! All critical SEO tags are properly configured");
+  }
+
+  return {
+    overall,
+    breakdown,
+    recommendations: recommendations.slice(0, 5),
+  };
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/analyze", async (req, res) => {
     try {
@@ -165,12 +332,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         errors: Object.values(allTags).filter((t) => t.status === "error" || t.status === "missing").length,
       };
 
+      const score = calculateSeoScore(basicTags, openGraphTags, twitterTags);
+
       const result: SeoAnalysisResult = {
         url,
         basic: basicTags,
         openGraph: openGraphTags,
         twitter: twitterTags,
         stats,
+        score,
       };
 
       res.json(result);
